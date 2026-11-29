@@ -69,6 +69,7 @@
     border-radius:10px;padding:7px 12px;font-size:12px;font-family:inherit;cursor:pointer;margin-top:14px;
   }
   button.ghost:hover{border-color:var(--brand);color:var(--brand-dark)}
+  button.ghost.danger:hover{border-color:var(--danger);color:var(--danger)}
   .error{color:var(--danger);font-size:13px;min-height:20px;margin:10px 0 0}
   .result-head{display:flex;justify-content:space-between;align-items:baseline;gap:10px}
   .result-head h2{margin-bottom:16px}
@@ -94,9 +95,10 @@
   .empty{text-align:center;color:var(--muted);padding:52px 12px;font-size:14px}
   .empty .big{font-size:34px;display:block;margin-bottom:8px;opacity:.75}
   .history-card{margin-top:20px}
-  .hist-head{display:flex;justify-content:space-between;align-items:center;margin-bottom:12px}
+  .hist-head{display:flex;justify-content:space-between;align-items:center;margin-bottom:12px;gap:12px}
   .hist-head h2{margin:0}
-  .count{font-size:12px;color:var(--muted)}
+  .hist-tools{display:flex;align-items:center;gap:10px}
+  .count{font-size:12px;color:var(--muted);white-space:nowrap}
   .hist-list{display:grid;grid-template-columns:repeat(auto-fill,minmax(240px,1fr));gap:10px}
   .hist-item{
     border:1px solid var(--line);border-radius:14px;padding:12px 14px;
@@ -105,8 +107,10 @@
   }
   .hist-item:hover{border-color:var(--brand);transform:translateY(-1px)}
   .hist-item.active{border-color:var(--brand);background:#f2fbf7}
+  .hist-main{min-width:0}
   .hist-week{font-size:13px;font-weight:600}
   .hist-meta{font-size:12px;color:var(--muted);margin-top:2px}
+  .hist-meta b{color:var(--brand-dark);font-weight:600}
   .del{border:0;background:transparent;color:var(--muted);font-size:15px;cursor:pointer;padding:4px 7px;border-radius:8px;font-family:inherit}
   .del:hover{color:var(--danger);background:#fff0f0}
   footer{text-align:center;color:#94a29c;font-size:12px;margin-top:24px}
@@ -187,11 +191,17 @@
   </main>
 
   <section class="card history-card">
-    <div class="hist-head"><h2>歷史紀錄</h2><span class="count" id="historyCount"></span></div>
+    <div class="hist-head">
+      <h2>歷史紀錄</h2>
+      <div class="hist-tools">
+        <span class="count" id="historyCount"></span>
+        <button class="ghost danger" type="button" id="clearBtn">清除紀錄</button>
+      </div>
+    </div>
     <div class="hist-list" id="historyList"></div>
   </section>
 
-  <footer>資料只存在這台電腦的瀏覽器裡 · 同一週再存一次會自動更新</footer>
+  <footer>資料只存在這台電腦的瀏覽器裡 · 每次計算都會新增一筆紀錄，最新的在最上面</footer>
 </div>
 <div class="toast" id="toast" aria-live="polite"></div>
 
@@ -217,7 +227,23 @@
   function loadRecords(){
     try{
       var raw = localStorage.getItem(STORE_KEY);
-      return raw ? JSON.parse(raw) || {} : {};
+      var data = raw ? JSON.parse(raw) || {} : {};
+      var out = {};
+      Object.keys(data).forEach(function(k){
+        var r = data[k];
+        if(!r || !r.date) return;
+        var id = r.id || k;
+        out[id] = {
+          id: id,
+          date: r.date,
+          venue: Number(r.venue) || 0,
+          shuttle: Number(r.shuttle) || 0,
+          attendees: Number(r.attendees) || 1,
+          newcomers: Number(r.newcomers) || 0,
+          createdAt: r.createdAt || r.updatedAt || 0
+        };
+      });
+      return out;
     }catch(e){ memoryOnly = true; return {}; }
   }
   records = loadRecords();
@@ -257,9 +283,8 @@
     e.setDate(e.getDate() + 6);
     return fmtDate(s) + '（一）～ ' + fmtDate(e) + '（日）';
   }
-  function keyOf(str){
-    var s = mondayOf(toDate(str));
-    return s.getFullYear() + '-' + pad(s.getMonth()+1) + '-' + pad(s.getDate());
+  function newId(){
+    return Date.now().toString(36) + '-' + Math.random().toString(36).slice(2, 8);
   }
   function todayStr(){
     var d = new Date();
@@ -413,20 +438,42 @@
     $('copyBtn').addEventListener('click', function(){ copyText(summaryText(rec, result)); });
   }
 
+  function amountText(rows, tone){
+    var vals = [];
+    rows.forEach(function(r){ if(r.tone === tone) vals.push(r.amount); });
+    if(!vals.length) return '—';
+    vals = vals.filter(function(v, i){ return vals.indexOf(v) === i; }).sort(function(a, b){ return a - b; });
+    return vals.length === 1 ? money(vals[0]) : money(vals[0]) + '～' + money(vals[vals.length - 1]);
+  }
+
+  function emptyResult(){
+    $('resultBody').innerHTML = '<div class="empty"><span class="big">🧮</span>左邊填完按「計算並儲存」，結果會出在這裡。</div>';
+    $('resultWeek').textContent = '';
+  }
+
   function renderHistory(){
-    var keys = Object.keys(records).sort().reverse();
-    $('historyCount').textContent = '共 ' + keys.length + ' 週';
+    var keys = Object.keys(records).sort(function(a, b){
+      var d = (records[b].createdAt || 0) - (records[a].createdAt || 0);
+      return d || (a < b ? 1 : a > b ? -1 : 0);
+    });
+    $('historyCount').textContent = '共 ' + keys.length + ' 筆';
     if(!keys.length){
-      $('historyList').innerHTML = '<p class="empty" style="padding:20px">還沒有紀錄，存一週試試看。</p>';
+      $('historyList').innerHTML = '<p class="empty" style="padding:20px">還沒有紀錄，按一次「計算並儲存」就會新增一筆。</p>';
       return;
     }
     $('historyList').innerHTML = keys.map(function(k){
       var r = records[k];
       var T = r.venue + r.shuttle;
+      var result = computeSplit(T, r.attendees, r.newcomers);
+      var dt = toDate(r.date);
+      var dateLabel = dt ? fmtDate(dt) : esc(r.date);
       return '<div class="hist-item' + (k === activeKey ? ' active' : '') + '" data-key="' + esc(k) + '">' +
-        '<div><div class="hist-week">' + esc(weekRange(r.date)) + '</div>' +
-        '<div class="hist-meta">出席 ' + r.attendees + ' 人（新人 ' + r.newcomers + '） · ' + money(T) + '</div></div>' +
-        '<button class="del" type="button" data-del="' + esc(k) + '" title="刪除這週">✕</button>' +
+        '<div class="hist-main">' +
+          '<div class="hist-week">' + esc(dateLabel) + '</div>' +
+          '<div class="hist-meta">老社員每人 <b>' + esc(amountText(result.rows, 'regular')) + '</b> · 新人每人 <b>' + esc(amountText(result.rows, 'newcomer')) + '</b></div>' +
+          '<div class="hist-meta">出席 ' + r.attendees + ' 人（新人 ' + r.newcomers + '） · 總額 ' + money(T) + '</div>' +
+        '</div>' +
+        '<button class="del" type="button" data-del="' + esc(k) + '" title="刪除這筆">✕</button>' +
       '</div>';
     }).join('');
   }
@@ -448,40 +495,43 @@
 
   function setError(msg){ $('error').textContent = msg; }
 
+  function validateInput(date, venue, shuttle, A, N){
+    if(!toDate(date)) return '請選擇有效的日期。';
+    if(!Number.isFinite(venue) || venue < 0 || !Number.isFinite(shuttle) || shuttle < 0) return '場地費與買球金額請填 0 以上的數字。';
+    if(!Number.isInteger(A) || A < 1) return '出席人數請填至少 1 的整數。';
+    if(!Number.isInteger(N) || N < 0) return '新人數請填 0 以上的整數。';
+    if(N > A) return '新人數不能超過出席人數。';
+    return null;
+  }
+
   $('splitForm').addEventListener('submit', function(e){
     e.preventDefault();
     var date = $('weekDate').value;
-    if(!toDate(date)){ setError('請選擇有效的日期。'); return; }
-
     var venue = Number($('venue').value);
     var shuttle = Number($('shuttle').value);
     var A = Number($('attendees').value);
     var N = Number($('newcomers').value);
 
-    if(!Number.isFinite(venue) || venue < 0 || !Number.isFinite(shuttle) || shuttle < 0){
-      setError('場地費與買球金額請填 0 以上的數字。'); return;
-    }
-    if(!Number.isInteger(A) || A < 1){ setError('出席人數請填至少 1 的整數。'); return; }
-    if(!Number.isInteger(N) || N < 0){ setError('新人數請填 0 以上的整數。'); return; }
-    if(N > A){ setError('新人數不能超過出席人數。'); return; }
+    var error = validateInput(date, venue, shuttle, A, N);
+    if(error){ setError(error); return; }
 
+    var id = newId();
     var rec = {
+      id:id,
       date:date,
       venue:Math.round(venue),
       shuttle:Math.round(shuttle),
       attendees:A,
       newcomers:N,
-      updatedAt:Date.now()
+      createdAt:Date.now()
     };
-    var k = keyOf(date);
-    var existed = !!records[k];
-    records[k] = rec;
+    records[id] = rec;
     persist();
-    activeKey = k;
+    activeKey = id;
     setError('');
     renderResult(rec);
     renderHistory();
-    toast(existed ? '這週已有紀錄，已更新。' : '已計算並儲存。');
+    toast('已計算並新增一筆紀錄。');
   });
 
   $('weekDate').addEventListener('input', function(){
@@ -494,10 +544,10 @@
     var del = e.target.closest('[data-del]');
     if(del){
       var dk = del.getAttribute('data-del');
-      if(confirm('要刪除這週的紀錄嗎？')){
+      if(confirm('要刪除這筆紀錄嗎？')){
         delete records[dk];
         persist();
-        if(activeKey === dk){ activeKey = null; $('resultBody').innerHTML = '<div class="empty"><span class="big">🧮</span>左邊填完按「計算並儲存」，結果會出在這裡。</div>'; $('resultWeek').textContent = ''; }
+        if(activeKey === dk){ activeKey = null; emptyResult(); }
         renderHistory();
         toast('已刪除。');
       }
@@ -505,6 +555,33 @@
     }
     var item = e.target.closest('[data-key]');
     if(item) loadRecord(item.getAttribute('data-key'));
+  });
+
+  $('clearBtn').addEventListener('click', function(){
+    if(!Object.keys(records).length){ toast('目前沒有紀錄。'); return; }
+    if(confirm('要清除全部歷史紀錄嗎？此動作無法復原。')){
+      records = {};
+      activeKey = null;
+      persist();
+      renderHistory();
+      toast('已清除所有紀錄。');
+    }
+  });
+
+  // 給 check.html 使用的唯讀測試入口；不會寫入 localStorage、不影響頁面操作。
+  window.addEventListener('message', function(e){
+    var d = e.data;
+    if(!d || d.type !== 'club-fees-check' || !e.source) return;
+    var reply = function(payload){
+      e.source.postMessage({type:'club-fees-check-result', id:d.id, payload:payload}, '*');
+    };
+    if(d.kind === 'calc'){
+      var T = Number(d.data.venue) + Number(d.data.shuttle);
+      var result = computeSplit(T, Number(d.data.attendees), Number(d.data.newcomers));
+      reply({total:T, rows:result.rows, regularTotal:result.regularTotal, newcomerTotal:result.newcomerTotal, note:result.note});
+    }else if(d.kind === 'validate'){
+      reply({error:validateInput(d.data.date, Number(d.data.venue), Number(d.data.shuttle), Number(d.data.attendees), Number(d.data.newcomers))});
+    }
   });
 
   $('weekDate').value = todayStr();

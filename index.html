@@ -1,0 +1,516 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>羽球社分帳小幫手</title>
+<style>
+  :root{
+    --bg:#f5f7f4;
+    --card:#ffffff;
+    --ink:#17201d;
+    --muted:#6b7a74;
+    --line:#e3e9e5;
+    --brand:#0f8a6a;
+    --brand-dark:#0b6b53;
+    --brand-soft:#e7f5ef;
+    --new:#e79a4f;
+    --new-soft:#fff1e2;
+    --danger:#c35454;
+    --shadow:0 10px 30px rgba(23,32,29,.06);
+  }
+  *{box-sizing:border-box}
+  body{
+    margin:0;
+    background:var(--bg);
+    color:var(--ink);
+    font-family:-apple-system,BlinkMacSystemFont,"PingFang TC","Microsoft JhengHei","Segoe UI",sans-serif;
+    line-height:1.6;
+  }
+  .app{max-width:1080px;margin:0 auto;padding:36px 20px 48px}
+  header{display:flex;gap:16px;align-items:center;margin-bottom:26px}
+  .logo{
+    width:58px;height:58px;flex:none;border-radius:17px;
+    background:var(--brand-soft);display:grid;place-items:center;font-size:30px;
+  }
+  h1{margin:0;font-size:26px;letter-spacing:-.02em}
+  header p{margin:2px 0 0;color:var(--muted);font-size:14px}
+  .grid{display:grid;grid-template-columns:minmax(320px,.9fr) minmax(360px,1.1fr);gap:20px;align-items:start}
+  .card{background:var(--card);border:1px solid var(--line);border-radius:20px;padding:24px;box-shadow:var(--shadow)}
+  .card h2{margin:0 0 16px;font-size:18px}
+  .field{display:block;margin-bottom:14px}
+  .field .label{display:block;font-size:13px;font-weight:600;color:var(--muted);margin-bottom:6px}
+  .input{
+    display:flex;align-items:center;height:46px;padding:0 12px;
+    border:1px solid var(--line);border-radius:12px;background:#fff;transition:.15s;
+  }
+  .input:focus-within{border-color:var(--brand);box-shadow:0 0 0 3px rgba(15,138,106,.12)}
+  .input .prefix{color:var(--muted);margin-right:8px;font-size:14px}
+  .input input{border:0;outline:0;width:100%;font-size:16px;font-family:inherit;color:var(--ink);background:transparent}
+  .input input[type=number]{-moz-appearance:textfield}
+  .input input::-webkit-outer-spin-button,.input input::-webkit-inner-spin-button{-webkit-appearance:none;margin:0}
+  .two{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+  .weekhint{font-size:12px;color:var(--brand-dark);margin-top:-6px;margin-bottom:14px}
+  .rule{
+    background:#f7faf8;border:1px dashed #cfe3d8;border-radius:14px;
+    padding:12px 14px;font-size:13px;color:#486057;margin:18px 0;
+  }
+  .rule strong{display:block;color:var(--brand-dark);margin-bottom:4px}
+  button.primary{
+    width:100%;border:0;border-radius:12px;padding:13px 18px;
+    font-size:15px;font-weight:700;color:#fff;font-family:inherit;
+    background:linear-gradient(135deg,var(--brand),#12a37c);
+    cursor:pointer;box-shadow:0 6px 16px rgba(15,138,106,.22);
+  }
+  button.primary:hover{filter:brightness(1.05)}
+  button.primary:active{transform:translateY(1px)}
+  button.ghost{
+    border:1px solid var(--line);background:#fff;color:var(--muted);
+    border-radius:10px;padding:7px 12px;font-size:12px;font-family:inherit;cursor:pointer;margin-top:14px;
+  }
+  button.ghost:hover{border-color:var(--brand);color:var(--brand-dark)}
+  .error{color:var(--danger);font-size:13px;min-height:20px;margin:10px 0 0}
+  .result-head{display:flex;justify-content:space-between;align-items:baseline;gap:10px}
+  .result-head h2{margin-bottom:16px}
+  .result-head .w{font-size:12px;color:var(--muted)}
+  .summary{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin-bottom:18px}
+  .summary>div{background:#f7faf8;border-radius:12px;padding:10px 12px}
+  .summary span{display:block;font-size:12px;color:var(--muted)}
+  .summary strong{font-size:16px}
+  .summary .total{background:var(--brand-soft)}
+  .summary .total strong{color:var(--brand-dark)}
+  .bar{height:12px;border-radius:99px;background:var(--new-soft);overflow:hidden;display:flex;margin-bottom:8px}
+  .bar .reg{background:var(--brand)}
+  .bar .new{background:var(--new)}
+  .legend{font-size:12px;color:var(--muted);display:flex;gap:16px;flex-wrap:wrap;margin-bottom:16px}
+  table{width:100%;border-collapse:collapse;font-size:14px}
+  th{text-align:left;font-size:12px;color:var(--muted);font-weight:600;padding:0 8px 8px 0;border-bottom:1px solid var(--line)}
+  td{padding:11px 8px 11px 0;border-bottom:1px solid #f0f3f1}
+  td.num,th.num{text-align:right;padding-right:0}
+  td.who{font-weight:600}
+  td.who.new{color:#a45f1b}
+  .check{margin-top:14px;font-size:13px;color:var(--brand-dark);background:var(--brand-soft);border-radius:10px;padding:8px 12px}
+  .note{font-size:12px;color:var(--muted);margin:10px 0 0}
+  .empty{text-align:center;color:var(--muted);padding:52px 12px;font-size:14px}
+  .empty .big{font-size:34px;display:block;margin-bottom:8px;opacity:.75}
+  .history-card{margin-top:20px}
+  .hist-head{display:flex;justify-content:space-between;align-items:center;margin-bottom:12px}
+  .hist-head h2{margin:0}
+  .count{font-size:12px;color:var(--muted)}
+  .hist-list{display:grid;grid-template-columns:repeat(auto-fill,minmax(240px,1fr));gap:10px}
+  .hist-item{
+    border:1px solid var(--line);border-radius:14px;padding:12px 14px;
+    display:flex;justify-content:space-between;gap:10px;align-items:center;
+    cursor:pointer;transition:.15s;background:#fff;
+  }
+  .hist-item:hover{border-color:var(--brand);transform:translateY(-1px)}
+  .hist-item.active{border-color:var(--brand);background:#f2fbf7}
+  .hist-week{font-size:13px;font-weight:600}
+  .hist-meta{font-size:12px;color:var(--muted);margin-top:2px}
+  .del{border:0;background:transparent;color:var(--muted);font-size:15px;cursor:pointer;padding:4px 7px;border-radius:8px;font-family:inherit}
+  .del:hover{color:var(--danger);background:#fff0f0}
+  footer{text-align:center;color:#94a29c;font-size:12px;margin-top:24px}
+  .toast{
+    position:fixed;left:50%;bottom:24px;transform:translate(-50%,16px);
+    background:#17201d;color:#fff;padding:10px 16px;border-radius:99px;font-size:13px;
+    opacity:0;pointer-events:none;transition:.25s;z-index:9;box-shadow:0 8px 24px rgba(0,0,0,.18);
+  }
+  .toast.show{opacity:1;transform:translate(-50%,0)}
+  @media(max-width:820px){.grid{grid-template-columns:1fr}.summary{grid-template-columns:1fr 1fr}}
+  @media(max-width:520px){
+    .app{padding:24px 14px 36px}.card{padding:18px}.two{grid-template-columns:1fr}
+    h1{font-size:22px}.logo{width:50px;height:50px;font-size:26px}
+  }
+</style>
+</head>
+<body>
+<div class="app">
+  <header>
+    <div class="logo">🏸</div>
+    <div>
+      <h1>羽球社分帳小幫手</h1>
+      <p>不用一筆一筆記，填這週的總數就知道每個人要付多少。</p>
+    </div>
+  </header>
+
+  <main class="grid">
+    <section class="card">
+      <h2>這週的數字</h2>
+      <form id="splitForm" novalidate>
+        <label class="field">
+          <span class="label">日期（自動對到那一週）</span>
+          <div class="input"><input type="date" id="weekDate" required></div>
+        </label>
+        <div class="weekhint" id="weekRange"></div>
+
+        <div class="two">
+          <label class="field">
+            <span class="label">場地費總額</span>
+            <div class="input"><span class="prefix">NT$</span><input type="number" id="venue" min="0" step="1" placeholder="例如 2400"></div>
+          </label>
+          <label class="field">
+            <span class="label">買球總額</span>
+            <div class="input"><span class="prefix">NT$</span><input type="number" id="shuttle" min="0" step="1" placeholder="例如 1200"></div>
+          </label>
+        </div>
+
+        <div class="two">
+          <label class="field">
+            <span class="label">出席人數</span>
+            <div class="input"><input type="number" id="attendees" min="1" step="1" placeholder="例如 12"></div>
+          </label>
+          <label class="field">
+            <span class="label">其中新人幾位</span>
+            <div class="input"><input type="number" id="newcomers" min="0" step="1" placeholder="例如 2"></div>
+          </label>
+        </div>
+
+        <div class="rule">
+          <strong>計算規則</strong>
+          新人付一般社員的一半，新人少付的差額由其他出席社員平均分擔。全部四捨五入到元，且加總剛好等於總費用。
+        </div>
+
+        <button class="primary" type="submit">計算並儲存</button>
+        <p class="error" id="error" aria-live="polite"></p>
+      </form>
+    </section>
+
+    <section class="card">
+      <div class="result-head">
+        <h2>分攤結果</h2>
+        <span class="w" id="resultWeek"></span>
+      </div>
+      <div id="resultBody">
+        <div class="empty"><span class="big">🧮</span>左邊填完按「計算並儲存」，結果會出在這裡。</div>
+      </div>
+    </section>
+  </main>
+
+  <section class="card history-card">
+    <div class="hist-head"><h2>歷史紀錄</h2><span class="count" id="historyCount"></span></div>
+    <div class="hist-list" id="historyList"></div>
+  </section>
+
+  <footer>資料只存在這台電腦的瀏覽器裡 · 同一週再存一次會自動更新</footer>
+</div>
+<div class="toast" id="toast" aria-live="polite"></div>
+
+<script>
+(function(){
+  'use strict';
+
+  var STORE_KEY = 'badminton-split-v1';
+  var $ = function(id){ return document.getElementById(id); };
+  var pad = function(n){ return String(n).padStart(2, '0'); };
+  var money = function(n){ return 'NT$ ' + Math.round(n).toLocaleString('zh-TW'); };
+  var esc = function(s){
+    return String(s).replace(/[&<>"']/g, function(c){
+      return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c];
+    });
+  };
+
+  var records = {};
+  var memoryOnly = false;
+  var activeKey = null;
+  var toastTimer = null;
+
+  function loadRecords(){
+    try{
+      var raw = localStorage.getItem(STORE_KEY);
+      return raw ? JSON.parse(raw) || {} : {};
+    }catch(e){ memoryOnly = true; return {}; }
+  }
+  records = loadRecords();
+
+  function persist(){
+    if(memoryOnly) return;
+    try{ localStorage.setItem(STORE_KEY, JSON.stringify(records)); }
+    catch(e){ memoryOnly = true; toast('這台瀏覽器不允許保存，本次只顯示結果。'); }
+  }
+
+  function toast(msg){
+    var el = $('toast');
+    el.textContent = msg;
+    el.classList.add('show');
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(function(){ el.classList.remove('show'); }, 2600);
+  }
+
+  function toDate(str){
+    if(!/^\d{4}-\d{2}-\d{2}$/.test(str || '')) return null;
+    var p = str.split('-').map(Number);
+    var d = new Date(p[0], p[1]-1, p[2]);
+    if(d.getFullYear() !== p[0] || d.getMonth() !== p[1]-1 || d.getDate() !== p[2]) return null;
+    return d;
+  }
+  function mondayOf(dt){
+    var d = new Date(dt.getFullYear(), dt.getMonth(), dt.getDate());
+    var wd = d.getDay();
+    d.setDate(d.getDate() + (wd === 0 ? -6 : 1 - wd));
+    return d;
+  }
+  function fmtDate(d){ return d.getFullYear() + '/' + pad(d.getMonth()+1) + '/' + pad(d.getDate()); }
+  function weekRange(str){
+    var dt = toDate(str);
+    if(!dt) return '';
+    var s = mondayOf(dt), e = new Date(s);
+    e.setDate(e.getDate() + 6);
+    return fmtDate(s) + '（一）～ ' + fmtDate(e) + '（日）';
+  }
+  function keyOf(str){
+    var s = mondayOf(toDate(str));
+    return s.getFullYear() + '-' + pad(s.getMonth()+1) + '-' + pad(s.getDate());
+  }
+  function todayStr(){
+    var d = new Date();
+    return d.getFullYear() + '-' + pad(d.getMonth()+1) + '-' + pad(d.getDate());
+  }
+
+  function equalResult(T, count, label, note){
+    var tone = label === '新人' ? 'newcomer' : 'regular';
+    var rows = [];
+    var base = Math.floor(T / count), rem = T - base * count;
+    if(base > 0) rows.push({label:label, amount:base, count:count-rem, sub:base*(count-rem), tone:tone});
+    if(rem > 0) rows.push({label:label + '（多付 1 元）', amount:base+1, count:rem, sub:rem*(base+1), tone:tone});
+    return {
+      rows:rows,
+      regularTotal: tone === 'regular' ? T : 0,
+      newcomerTotal: tone === 'newcomer' ? T : 0,
+      note:note
+    };
+  }
+
+  // 新人 weight=1、一般社員 weight=2；找出整數金額讓加總剛好等於總額。
+  function computeSplit(total, attendees, newcomers){
+    var T = Math.max(0, Math.round(total));
+    var A = attendees, N = newcomers, R = A - N;
+
+    if(T === 0){
+      return {rows:[{label:'每人', amount:0, count:A, sub:0, tone:'regular'}],
+              regularTotal:0, newcomerTotal:0, note:'總額為 0，不需要分攤。'};
+    }
+    if(N === 0) return equalResult(T, A, '一般社員', '這週沒有新人，所有人平均分攤。');
+    if(R === 0) return equalResult(T, A, '新人', '這週出席的都是新人，所以大家平均分攤。');
+
+    var U = 2 * R + N;
+    var targetP = 2 * T / U, targetQ = T / U;
+    var center = Math.round(targetP);
+    var span = Math.max(40, N + 3, Math.ceil(targetP) + 2);
+    var maxP = Math.floor(T / R);
+    var best = null;
+
+    for(var p = Math.max(0, center - span); p <= Math.min(maxP, center + span); p++){
+      var rest = T - R * p;
+      if(rest < 0) continue;
+      var q = Math.round(rest / N);
+      if(q < 0 || q > p) continue;
+      var diff = T - (R * p + N * q);
+      var score = Math.abs(p - targetP) + Math.abs(q - targetQ) + Math.abs(diff) * 1000;
+      if(!best || score < best.score) best = {p:p, q:q, diff:diff, score:score};
+    }
+    if(!best) return equalResult(T, A, '每人', '金額太小，改為所有人平均分攤。');
+
+    var pa = best.p, qa = best.q, diff = best.diff;
+    var rows = [], regularTotal, newcomerTotal, note;
+
+    if(diff === 0){
+      rows.push({label:'一般社員', amount:pa, count:R, sub:R*pa, tone:'regular'});
+      rows.push({label:'新人（半價）', amount:qa, count:N, sub:N*qa, tone:'newcomer'});
+      regularTotal = R * pa;
+      newcomerTotal = N * qa;
+      note = '新人付一般社員的一半，差額由其他出席社員平均分擔。';
+    }else{
+      var adjP = pa + diff;
+      if(adjP >= qa && adjP >= 0){
+        if(R - 1 > 0) rows.push({label:'一般社員', amount:pa, count:R-1, sub:(R-1)*pa, tone:'regular'});
+        rows.push({label:'一般社員（吸收進位差額）', amount:adjP, count:1, sub:adjP, tone:'regular'});
+        rows.push({label:'新人（半價）', amount:qa, count:N, sub:N*qa, tone:'newcomer'});
+        regularTotal = R * pa + diff;
+        newcomerTotal = N * qa;
+      }else{
+        var adjQ = qa + diff;
+        if(adjQ < 0) return equalResult(T, A, '每人', '金額太小，改為所有人平均分攤。');
+        rows.push({label:'一般社員', amount:pa, count:R, sub:R*pa, tone:'regular'});
+        if(N - 1 > 0) rows.push({label:'新人（半價）', amount:qa, count:N-1, sub:(N-1)*qa, tone:'newcomer'});
+        rows.push({label:'新人（吸收進位差額）', amount:adjQ, count:1, sub:adjQ, tone:'newcomer'});
+        regularTotal = R * pa;
+        newcomerTotal = N * qa + diff;
+      }
+      note = '因金額需四捨五入到整數，差額由 1 位社員吸收，總額仍剛好等於總費用。';
+    }
+
+    var sum = rows.reduce(function(s, r){ return s + r.sub; }, 0);
+    if(sum !== T || regularTotal + newcomerTotal !== T) return equalResult(T, A, '每人', '金額太小，改為所有人平均分攤。');
+
+    return {rows:rows, regularTotal:regularTotal, newcomerTotal:newcomerTotal, note:note};
+  }
+
+  function summaryText(rec, result){
+    var T = rec.venue + rec.shuttle;
+    var lines = [
+      '【羽球社分帳】' + weekRange(rec.date),
+      '場地費 ' + money(rec.venue) + ' / 買球 ' + money(rec.shuttle) + '，總計 ' + money(T),
+      '出席 ' + rec.attendees + ' 人（新人 ' + rec.newcomers + ' 人）',
+      ''
+    ];
+    result.rows.forEach(function(r){
+      lines.push(r.label + '：' + r.count + ' 人 × ' + money(r.amount) + ' = ' + money(r.sub));
+    });
+    return lines.join('\n');
+  }
+
+  function copyText(text){
+    if(navigator.clipboard && navigator.clipboard.writeText){
+      navigator.clipboard.writeText(text).then(function(){ toast('已複製摘要'); }, function(){ fallbackCopy(text); });
+    }else fallbackCopy(text);
+  }
+  function fallbackCopy(text){
+    var ta = document.createElement('textarea');
+    ta.value = text;
+    ta.style.position = 'fixed';
+    ta.style.opacity = '0';
+    document.body.appendChild(ta);
+    ta.select();
+    try{ document.execCommand('copy'); toast('已複製摘要'); }
+    catch(e){ toast('複製失敗，請手動選取文字'); }
+    document.body.removeChild(ta);
+  }
+
+  function renderResult(rec){
+    var T = rec.venue + rec.shuttle;
+    var result = computeSplit(T, rec.attendees, rec.newcomers);
+    var sum = result.rows.reduce(function(s, r){ return s + r.sub; }, 0);
+    var regPct = T ? Math.round(result.regularTotal / T * 100) : 0;
+    if(T && regPct === 0) regPct = 1;
+    if(T && regPct === 100) regPct = 99;
+    var newPct = 100 - regPct;
+
+    var rowsHtml = result.rows.map(function(r){
+      return '<tr>' +
+        '<td class="' + (r.tone === 'newcomer' ? 'who new' : 'who') + '">' + esc(r.label) + '</td>' +
+        '<td class="num">' + r.count + ' 人</td>' +
+        '<td class="num"><strong>' + money(r.amount) + '</strong></td>' +
+        '<td class="num">' + money(r.sub) + '</td>' +
+      '</tr>';
+    }).join('');
+
+    $('resultWeek').textContent = weekRange(rec.date);
+    $('resultBody').innerHTML =
+      '<div class="summary">' +
+        '<div><span>場地費</span><strong>' + money(rec.venue) + '</strong></div>' +
+        '<div><span>買球</span><strong>' + money(rec.shuttle) + '</strong></div>' +
+        '<div class="total"><span>這週總額</span><strong>' + money(T) + '</strong></div>' +
+      '</div>' +
+      '<div class="bar"><div class="reg" style="width:' + regPct + '%"></div><div class="new" style="width:' + newPct + '%"></div></div>' +
+      '<div class="legend"><span>● 一般社員分擔 ' + money(result.regularTotal) + '</span><span>● 新人分擔 ' + money(result.newcomerTotal) + '</span></div>' +
+      '<table><thead><tr><th>對象</th><th class="num">人數</th><th class="num">每人應付</th><th class="num">小計</th></tr></thead><tbody>' +
+        rowsHtml +
+      '</tbody></table>' +
+      '<div class="check">✓ 加總 ' + money(sum) + ' ＝ 這週總額 ' + money(T) + '</div>' +
+      '<p class="note">' + esc(result.note) + '</p>' +
+      '<button class="ghost" type="button" id="copyBtn">複製文字摘要</button>';
+
+    $('copyBtn').addEventListener('click', function(){ copyText(summaryText(rec, result)); });
+  }
+
+  function renderHistory(){
+    var keys = Object.keys(records).sort().reverse();
+    $('historyCount').textContent = '共 ' + keys.length + ' 週';
+    if(!keys.length){
+      $('historyList').innerHTML = '<p class="empty" style="padding:20px">還沒有紀錄，存一週試試看。</p>';
+      return;
+    }
+    $('historyList').innerHTML = keys.map(function(k){
+      var r = records[k];
+      var T = r.venue + r.shuttle;
+      return '<div class="hist-item' + (k === activeKey ? ' active' : '') + '" data-key="' + esc(k) + '">' +
+        '<div><div class="hist-week">' + esc(weekRange(r.date)) + '</div>' +
+        '<div class="hist-meta">出席 ' + r.attendees + ' 人（新人 ' + r.newcomers + '） · ' + money(T) + '</div></div>' +
+        '<button class="del" type="button" data-del="' + esc(k) + '" title="刪除這週">✕</button>' +
+      '</div>';
+    }).join('');
+  }
+
+  function loadRecord(k){
+    var r = records[k];
+    if(!r) return;
+    $('weekDate').value = r.date;
+    $('venue').value = r.venue;
+    $('shuttle').value = r.shuttle;
+    $('attendees').value = r.attendees;
+    $('newcomers').value = r.newcomers;
+    $('weekRange').textContent = weekRange(r.date);
+    activeKey = k;
+    $('error').textContent = '';
+    renderResult(r);
+    renderHistory();
+  }
+
+  function setError(msg){ $('error').textContent = msg; }
+
+  $('splitForm').addEventListener('submit', function(e){
+    e.preventDefault();
+    var date = $('weekDate').value;
+    if(!toDate(date)){ setError('請選擇有效的日期。'); return; }
+
+    var venue = Number($('venue').value);
+    var shuttle = Number($('shuttle').value);
+    var A = Number($('attendees').value);
+    var N = Number($('newcomers').value);
+
+    if(!Number.isFinite(venue) || venue < 0 || !Number.isFinite(shuttle) || shuttle < 0){
+      setError('場地費與買球金額請填 0 以上的數字。'); return;
+    }
+    if(!Number.isInteger(A) || A < 1){ setError('出席人數請填至少 1 的整數。'); return; }
+    if(!Number.isInteger(N) || N < 0){ setError('新人數請填 0 以上的整數。'); return; }
+    if(N > A){ setError('新人數不能超過出席人數。'); return; }
+
+    var rec = {
+      date:date,
+      venue:Math.round(venue),
+      shuttle:Math.round(shuttle),
+      attendees:A,
+      newcomers:N,
+      updatedAt:Date.now()
+    };
+    var k = keyOf(date);
+    var existed = !!records[k];
+    records[k] = rec;
+    persist();
+    activeKey = k;
+    setError('');
+    renderResult(rec);
+    renderHistory();
+    toast(existed ? '這週已有紀錄，已更新。' : '已計算並儲存。');
+  });
+
+  $('weekDate').addEventListener('input', function(){
+    $('weekRange').textContent = weekRange($('weekDate').value);
+    setError('');
+  });
+  $('splitForm').addEventListener('input', function(){ setError(''); });
+
+  $('historyList').addEventListener('click', function(e){
+    var del = e.target.closest('[data-del]');
+    if(del){
+      var dk = del.getAttribute('data-del');
+      if(confirm('要刪除這週的紀錄嗎？')){
+        delete records[dk];
+        persist();
+        if(activeKey === dk){ activeKey = null; $('resultBody').innerHTML = '<div class="empty"><span class="big">🧮</span>左邊填完按「計算並儲存」，結果會出在這裡。</div>'; $('resultWeek').textContent = ''; }
+        renderHistory();
+        toast('已刪除。');
+      }
+      return;
+    }
+    var item = e.target.closest('[data-key]');
+    if(item) loadRecord(item.getAttribute('data-key'));
+  });
+
+  $('weekDate').value = todayStr();
+  $('weekRange').textContent = weekRange(todayStr());
+  renderHistory();
+})();
+</script>
+</body>
+</html>
